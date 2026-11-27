@@ -2,7 +2,7 @@
 // Platform previews: visual approximations of where a profile picture appears.
 // These are generic mock-ups, not reproductions of the platforms' real interfaces.
 import { useEffect, useState } from "react";
-import { Download, Info } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Info } from "lucide-react";
 import { PlatformBadge } from "@/components/site/PlatformBadge";
 import { createCanvas } from "@/lib/editor/imageOps";
 import { prepareInput } from "@/lib/editor/pipeline";
@@ -10,7 +10,7 @@ import { renderComposition } from "@/lib/editor/render";
 import { useEditor } from "@/lib/editor/store";
 import { PLATFORMS, getPlatform, type PlatformId } from "@/lib/platforms";
 import { useExportPrefs } from "../exportPrefs";
-import { PanelSection, Toggle } from "../ui";
+import { PanelSection, Segmented, Toggle } from "../ui";
 import { SubjectPositionControls } from "./ShapesPanel";
 
 function useRenderedUrl(size = 360) {
@@ -183,51 +183,137 @@ export function PlatformMock({ id, url }: { id: PlatformId; url: string | null }
 export function PreviewPanel({ initial }: { initial?: PlatformId }) {
   const [pid, setPid] = useState<PlatformId>(initial ?? "linkedin");
   const [safe, setSafe] = useState(true);
+  const [mode, setMode] = useState<"single" | "all">("single");
   const url = useRenderedUrl(360);
   const p = getPlatform(pid)!;
   const setPrefs = useExportPrefs((s) => s.set);
 
+  const idx = PLATFORMS.findIndex((x) => x.id === pid);
+  const step = (d: number) => setPid(PLATFORMS[(idx + d + PLATFORMS.length) % PLATFORMS.length].id);
+
   return (
     <div>
-      <PanelSection title="Platform preview">
-        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-          {PLATFORMS.map((x) => (
-            <button
-              key={x.id}
-              onClick={() => setPid(x.id)}
-              aria-pressed={pid === x.id}
-              className={`flex shrink-0 flex-col items-center gap-1 rounded-xl px-1.5 py-1.5 text-[11px] font-medium ${pid === x.id ? "bg-brand-50 text-brand" : "text-ink hover:bg-surface"}`}
-            >
-              <PlatformBadge p={x} size={32} />
-              {x.name}
-            </button>
-          ))}
+      <section className="border-b border-line px-4 py-4">
+        <div className="mb-3 flex items-center justify-between">
+          <h3 className="text-[13px] font-semibold text-ink">Choose a platform</h3>
+          <Segmented
+            label="Preview mode"
+            size="sm"
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: "single", label: "Single" },
+              { value: "all", label: "All" },
+            ]}
+          />
         </div>
-        <div className="mt-3">
-          <PlatformMock id={pid} url={url} />
+        <div className="grid grid-cols-4 gap-1.5">
+          {PLATFORMS.map((x) => {
+            const on = mode === "single" && pid === x.id;
+            return (
+              <button
+                key={x.id}
+                onClick={() => {
+                  setPid(x.id);
+                  setMode("single");
+                }}
+                aria-pressed={on}
+                className={`flex flex-col items-center gap-1.5 rounded-xl border px-1 py-2.5 text-[11px] font-medium transition ${
+                  on ? "border-transparent text-ink shadow-[0_6px_18px_-10px_var(--c)] ring-2 ring-[var(--c)]" : "border-line text-ink/75 hover:-translate-y-0.5 hover:border-transparent hover:shadow-[var(--shadow-soft)]"
+                }`}
+                style={{ ["--c" as string]: x.color, background: on ? `color-mix(in srgb, ${x.color} 9%, white)` : undefined }}
+              >
+                <PlatformBadge p={x} size={34} />
+                <span className="w-full truncate text-center">{x.name}</span>
+              </button>
+            );
+          })}
         </div>
-        <p className="mt-2 flex gap-1.5 text-[11px] leading-snug text-muted">
-          <Info className="mt-px size-3.5 shrink-0" /> Approximate preview for guidance only; not the platform&apos;s actual interface.
-        </p>
-      </PanelSection>
+      </section>
+
+      {mode === "single" ? (
+        <section className="border-b border-line px-4 py-4">
+          <div className="relative overflow-hidden rounded-2xl p-4" style={{ background: `linear-gradient(160deg, color-mix(in srgb, ${p.color} 16%, white) 0%, #F6F5FA 70%)` }}>
+            <div className="mb-3 flex items-center justify-between">
+              <span className="flex items-center gap-2 text-sm font-semibold text-ink">
+                <PlatformBadge p={p} size={22} /> {p.name}
+              </span>
+              <span className="flex items-center gap-1.5 rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-success">
+                <span className="size-1.5 animate-pulse rounded-full bg-success" /> Live
+              </span>
+            </div>
+            <div style={{ zoom: 1.18, width: `${100 / 1.18}%` }}>
+              <PlatformMock id={pid} url={url} />
+            </div>
+            <div className="mt-3 flex items-center justify-between">
+              <button onClick={() => step(-1)} className="grid size-8 place-items-center rounded-full bg-white text-ink shadow-sm hover:text-brand" aria-label="Previous platform">
+                <ChevronLeft className="size-4" />
+              </button>
+              <span className="flex gap-1.5" aria-hidden>
+                {PLATFORMS.map((x) => (
+                  <span key={x.id} className="h-1.5 rounded-full transition-all" style={{ width: x.id === pid ? 16 : 6, background: x.id === pid ? p.color : "#D9D6E3" }} />
+                ))}
+              </span>
+              <button onClick={() => step(1)} className="grid size-8 place-items-center rounded-full bg-white text-ink shadow-sm hover:text-brand" aria-label="Next platform">
+                <ChevronRight className="size-4" />
+              </button>
+            </div>
+          </div>
+          <div className="mt-4">
+            <p className="mb-2 text-[12px] font-medium text-ink/80">How it reads at real sizes</p>
+            <div className="flex items-end justify-between rounded-xl border border-line px-3 py-3">
+              {[96, 64, 40, 24].map((sz) => (
+                <span key={sz} className="flex flex-col items-center gap-1.5 text-[10px] tabular-nums text-muted">
+                  <span className="overflow-hidden rounded-full ring-1 ring-black/5" style={{ width: sz, height: sz }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {url && <img src={url} alt="" className="size-full object-cover" />}
+                  </span>
+                  {sz}px
+                </span>
+              ))}
+            </div>
+          </div>
+          <p className="mt-3 flex gap-1.5 text-[11px] leading-snug text-muted">
+            <Info className="mt-px size-3.5 shrink-0" /> Approximate preview for guidance only; not the platform&apos;s actual interface.
+          </p>
+        </section>
+      ) : (
+        <section className="border-b border-line px-4 py-4">
+          <ul className="grid grid-cols-2 gap-3">
+            {PLATFORMS.map((x) => (
+              <li key={x.id}>
+                <button
+                  onClick={() => {
+                    setPid(x.id);
+                    setMode("single");
+                  }}
+                  className="group w-full text-left"
+                  aria-label={`Open ${x.name} preview`}
+                >
+                  <div className="pointer-events-none overflow-hidden rounded-xl ring-1 ring-line transition group-hover:ring-2 group-hover:ring-brand-2">
+                    <div style={{ zoom: 0.56, width: `${100 / 0.56}%` }}>
+                      <PlatformMock id={x.id} url={url} />
+                    </div>
+                  </div>
+                  <span className="mt-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-ink">
+                    <PlatformBadge p={x} size={16} /> {x.name}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 flex gap-1.5 text-[11px] leading-snug text-muted">
+            <Info className="mt-px size-3.5 shrink-0" /> Approximate previews; not the platforms&apos; actual interfaces.
+          </p>
+        </section>
+      )}
 
       <PanelSection title="Circle crop & safe area">
-        <div className="flex items-center gap-4">
-          <div className="relative size-32 shrink-0 overflow-hidden rounded-full bg-surface ring-1 ring-line">
+        <div className="flex justify-center py-1">
+          <div className="relative size-44 shrink-0 overflow-hidden rounded-full bg-surface ring-1 ring-line">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {url && <img src={url} alt="Circular crop preview" className="size-full object-cover" />}
             {safe && <span className="pointer-events-none absolute inset-[12%] rounded-full border-2 border-dashed border-white/90 shadow-[0_0_0_1px_rgba(0,0,0,0.25)]" />}
-          </div>
-          <div className="flex flex-col items-start gap-2">
-            {[48, 32].map((s) => (
-              <span key={s} className="flex items-center gap-2 text-[11px] text-muted">
-                <span className="overflow-hidden rounded-full" style={{ width: s, height: s }}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {url && <img src={url} alt="" className="size-full object-cover" />}
-                </span>
-                {s}px
-              </span>
-            ))}
           </div>
         </div>
         <Toggle checked={safe} onChange={setSafe} label="Show safe area" description="Keep your face inside the dashed circle" />

@@ -238,7 +238,7 @@ export function Workspace({ onClearSession, platform }: { onClearSession: () => 
             ))}
           </nav>
           <CanvasStage />
-          <aside className="w-[340px] shrink-0 overflow-y-auto border-l border-line" aria-label={`${TOOL_TITLES[tool]} settings`}>
+          <aside className={`${tool === "preview" ? "w-[440px]" : "w-[340px]"} shrink-0 overflow-y-auto border-l border-line transition-[width] duration-200`} aria-label={`${TOOL_TITLES[tool]} settings`}>
             <h2 className="sticky top-0 z-10 border-b border-line bg-white/95 px-4 py-3.5 text-[15px] font-semibold backdrop-blur">{TOOL_TITLES[tool]}</h2>
             <ToolPanel tool={tool} platform={platform} />
           </aside>
